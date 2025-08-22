@@ -1,0 +1,78 @@
+version: '1.0'
+name: 'postgres-to-csv-export'
+description: 'Schema mapping configuration for exporting PostgreSQL data to CSV files'
+source_type: 'postgres'
+target_type: 'csv'
+
+# Table-level mapping
+table_mapping:
+  source_table: 'employees'
+  target_table: 'employees_export.csv'
+  properties:
+    delimiter: ','
+    quote_char: '"'
+    encoding: 'utf-8'
+    include_header: 'true'
+
+# Global mapping options
+options:
+  drop_incompatible_fields: false
+  strict_type_mapping: false
+  preserve_precision: true
+  handle_nulls: 'keep'
+  datetime_format: '2006-01-02 15:04:05'
+
+# Type-level mappings
+type_mappings:
+  bigint: 'integer'
+  integer: 'integer'
+  smallint: 'integer'
+  serial: 'integer'
+  bigserial: 'integer'
+  numeric: 'number'
+  'numeric(10,2)': 'number'
+  real: 'float'
+  'double precision': 'float'
+  text: 'string'
+  'character varying': 'string'
+  'character varying(255)': 'string'
+  character: 'string'
+  boolean: 'boolean'
+  date: 'date'
+  timestamp: 'timestamp'
+  timestamptz: 'timestamp'
+  time: 'string'
+  timetz: 'string'
+  uuid: 'string'
+  json: 'text'
+  jsonb: 'text'
+  bytea: 'string'
+
+# Field-level mappings
+field_mappings:
+  # Format salary as currency string
+  - source_field: 'salary'
+    target_fields: ['salary_formatted']
+    transform: 'custom'
+    description: 'Format salary as currency string with proper formatting'
+
+  # Split full address into components
+  - source_field: 'address'
+    target_fields: ['street', 'city', 'zip_code']
+    transform: 'split'
+    description: 'Split address into separate CSV columns'
+
+  # Convert phone to standardized format
+  - source_field: 'phone_number'
+    target_fields: ['phone']
+    transform: 'custom'
+    description: 'Standardize phone number format for CSV export'
+
+  # Handle JSON data as text
+  - source_field: 'metadata'
+    target_fields: ['metadata_json']
+    type_override: 'text'
+    description: 'Export JSON metadata as text string'
+
+created_at: '2024-01-15T10:30:00Z'
+updated_at: '2024-01-15T10:30:00Z'

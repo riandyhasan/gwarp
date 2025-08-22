@@ -1,0 +1,31 @@
+pipeline:
+  id: "kafka-pipeline-001"
+  name: "Kafka Data Pipeline"
+  description: "Kafka streaming pipeline"
+  
+  stages:
+    - id: "kafka-source"
+      type: "kafka"
+      config:
+        brokers: ["${KAFKA_BROKERS}"]
+        topic: "${KAFKA_SOURCE_TOPIC}"
+        consumer_group: "gwarp-consumer"
+        security_protocol: "PLAINTEXT"
+        # Optional: authentication
+        # username: "${KAFKA_USERNAME}"
+        # password: "${KAFKA_PASSWORD}"
+      outputs: ["kafka-sink"]
+    
+    - id: "kafka-sink"
+      type: "kafka"
+      config:
+        brokers: ["${KAFKA_BROKERS}"]
+        topic: "${KAFKA_TARGET_TOPIC}"
+        partition_key: "id"
+        security_protocol: "PLAINTEXT"
+      inputs: ["kafka-source"]
+  
+  batch:
+    size: 1000
+    size_mb: 25
+    timeout_s: 10 

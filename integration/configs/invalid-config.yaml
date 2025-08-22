@@ -1,0 +1,51 @@
+pipeline:
+  id: 'test-invalid-config'
+  name: 'Test Invalid Configuration'
+  description: 'Configuration with validation errors'
+  version: '1.0.0'
+
+  stages:
+    - id: 'invalid-source'
+      type: 'invalid-connector'
+      name: 'Invalid Source'
+      description: 'Source with invalid configuration'
+      config:
+        host: ''
+        port: -1
+        database: ''
+        table: ''
+        username: ''
+        password: ''
+      outputs: ['invalid-sink']
+
+    - id: 'invalid-sink'
+      type: 'invalid-connector'
+      name: 'Invalid Sink'
+      description: 'Sink with invalid configuration'
+      config:
+        output_path: ''
+        include_header: 'invalid-boolean'
+        delimiter: ''
+        encoding: 'invalid-encoding'
+      inputs: ['invalid-source']
+
+  batch:
+    size: -1
+    size_mb: -1
+    timeout_s: -1
+
+  parallelism:
+    workers: -1
+    max_memory_mb: -1
+
+  error_handling:
+    max_retries: -1
+    retry_backoff_ms: -1
+    error_threshold_percent: 150
+    skip_invalid_records: 'invalid-boolean'
+
+  checkpoint:
+    enabled: 'invalid-boolean'
+    interval_s: -1
+    storage_type: 'invalid-storage'
+    storage_path: ''

@@ -1,0 +1,128 @@
+version: '1.0'
+name: 'kafka-to-restapi-webhook'
+description: 'Schema mapping configuration for streaming Kafka messages to REST API webhooks'
+source_type: 'kafka'
+target_type: 'restapi'
+
+# Table-level mapping
+table_mapping:
+  source_table: 'order-events-topic'
+  target_table: '/webhooks/order-events'
+  properties:
+    http_method: 'POST'
+    content_type: 'application/json'
+    batch_size: '10'
+    rate_limit: '1000'
+    timeout: '5000'
+    retry_attempts: '3'
+    consumer_group: 'api-webhook-consumer'
+    auto_offset_reset: 'latest'
+
+# Global mapping options
+options:
+  drop_incompatible_fields: false
+  strict_type_mapping: false
+  preserve_precision: true
+  handle_nulls: 'keep'
+  datetime_format: '2006-01-02T15:04:05Z'
+
+# Type-level mappings (Avro/Kafka to JSON)
+type_mappings:
+  string: 'string'
+  int: 'integer'
+  long: 'integer'
+  float: 'number'
+  double: 'number'
+  boolean: 'boolean'
+  bytes: 'string'
+  array: 'array'
+  map: 'object'
+  record: 'object'
+  'null': 'null'
+
+# Field-level mappings
+field_mappings:
+  # Order ID as primary identifier
+  - source_field: 'order_id'
+    target_fields: ['orderId']
+    type_override: 'string'
+    required: true
+    description: 'Map order_id to camelCase orderId for API'
+
+  # Event type mapping
+  - source_field: 'event_type'
+    target_fields: ['eventType']
+    type_override: 'string'
+    required: true
+    description: 'Event type (created, updated, cancelled, etc.)'
+
+  # Timestamp conversion
+  - source_field: 'event_timestamp'
+    target_fields: ['timestamp']
+    type_override: 'string'
+    transform: 'custom'
+    description: 'Convert Kafka timestamp to ISO 8601 format'
+
+  # Customer information object
+  - source_field: 'customer_record'
+    target_fields: ['customer']
+    type_override: 'object'
+    description: 'Map Avro customer record to JSON object'
+
+  # Order items array
+  - source_field: 'order_items'
+    target_fields: ['items']
+    type_override: 'array'
+    description: 'Map order items array structure'
+
+  # Payment information
+  - source_field: 'payment_info'
+    target_fields: ['payment']
+    type_override: 'object'
+    description: 'Map payment information record'
+
+  # Shipping details
+  - source_field: 'shipping_address'
+    target_fields: ['shipping.address']
+    type_override: 'object'
+    description: 'Map shipping address to nested object'
+
+  - source_field: 'shipping_method'
+    target_fields: ['shipping.method']
+    type_override: 'string'
+    description: 'Shipping method selection'
+
+  # Total amount with precision
+  - source_field: 'total_amount'
+    target_fields: ['totalAmount']
+    type_override: 'number'
+    constraints:
+      precision: '2'
+    description: 'Order total with currency precision'
+
+  # Status with transformation
+  - source_field: 'order_status'
+    target_fields: ['status']
+    type_override: 'string'
+    transform: 'lowercase'
+    description: 'Normalize order status to lowercase'
+
+  # Metadata handling
+  - source_field: 'metadata_map'
+    target_fields: ['metadata']
+    type_override: 'object'
+    description: 'Map Kafka metadata map to JSON object'
+
+  # Source system tracking
+  - source_field: 'kafka_partition'
+    target_fields: ['_source.partition']
+    type_override: 'integer'
+    description: 'Include Kafka partition for tracking'
+
+  - source_field: 'kafka_offset'
+    target_fields: ['_source.offset']
+    type_override: 'integer'
+    description: 'Include Kafka offset for tracking'
+
+created_at: '2024-01-15T10:30:00Z'
+updated_at: '2024-01-15T10:30:00Z'

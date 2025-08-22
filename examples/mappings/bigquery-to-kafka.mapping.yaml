@@ -1,0 +1,79 @@
+version: '1.0'
+name: 'bigquery-to-kafka-stream'
+description: 'Schema mapping configuration for streaming BigQuery data to Kafka topics'
+source_type: 'bigquery'
+target_type: 'kafka'
+
+# Table-level mapping
+table_mapping:
+  source_table: 'analytics.user_events'
+  target_table: 'user-events-topic'
+  properties:
+    topic_partitions: '3'
+    replication_factor: '1'
+    compression_type: 'snappy'
+    schema_registry_url: 'http://localhost:8081'
+    key_serializer: 'avro'
+    value_serializer: 'avro'
+
+# Global mapping options
+options:
+  drop_incompatible_fields: false
+  strict_type_mapping: false
+  preserve_precision: true
+  handle_nulls: 'keep'
+  datetime_format: '2006-01-02T15:04:05Z'
+
+# Type-level mappings (BigQuery to Avro/Kafka)
+type_mappings:
+  INT64: 'long'
+  FLOAT64: 'double'
+  NUMERIC: 'double'
+  BIGNUMERIC: 'double'
+  STRING: 'string'
+  BOOL: 'boolean'
+  BYTES: 'bytes'
+  DATE: 'string'
+  DATETIME: 'string'
+  TIME: 'string'
+  TIMESTAMP: 'string'
+  JSON: 'string'
+  ARRAY: 'array'
+  STRUCT: 'record'
+
+# Field-level mappings
+field_mappings:
+  # Convert user_id to Kafka key
+  - source_field: 'user_id'
+    target_fields: ['user_id']
+    description: 'Use user_id as Kafka message key for partitioning'
+    constraints:
+      key_field: 'true'
+
+  # Timestamp formatting for Kafka
+  - source_field: 'event_timestamp'
+    target_fields: ['timestamp']
+    type_override: 'string'
+    transform: 'custom'
+    description: 'Format timestamp for Kafka consumption'
+
+  # JSON event data as string
+  - source_field: 'event_data'
+    target_fields: ['event_payload']
+    type_override: 'string'
+    description: 'Serialize JSON event data as string for Kafka'
+
+  # Array handling
+  - source_field: 'tags'
+    target_fields: ['tags_array']
+    type_override: 'array'
+    description: 'Preserve array structure in Avro schema'
+
+  # Nested struct handling
+  - source_field: 'user_profile'
+    target_fields: ['profile']
+    type_override: 'record'
+    description: 'Map BigQuery STRUCT to Avro record'
+
+created_at: '2024-01-15T10:30:00Z'
+updated_at: '2024-01-15T10:30:00Z'

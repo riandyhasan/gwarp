@@ -1,0 +1,116 @@
+version: '1.0'
+name: 'postgres-to-bigquery-users'
+description: 'Schema mapping configuration for migrating users table from PostgreSQL to BigQuery'
+source_type: 'postgres'
+target_type: 'bigquery'
+
+# Table-level mapping
+table_mapping:
+  source_table: 'users'
+  target_table: 'users'
+  target_namespace: 'analytics'
+  partition_by: ['created_at']
+  cluster_by: ['user_id', 'status']
+  properties:
+    description: 'User data migrated from PostgreSQL'
+    labels: 'environment:production,source:postgres'
+
+# Global mapping options
+options:
+  drop_incompatible_fields: false
+  strict_type_mapping: false
+  preserve_precision: true
+  handle_nulls: 'keep'
+  datetime_format: '2006-01-02 15:04:05'
+
+# Type-level mappings (automatic fallback for fields not explicitly mapped)
+type_mappings:
+  bigint: 'INT64'
+  integer: 'INT64'
+  smallint: 'INT64'
+  serial: 'INT64'
+  bigserial: 'INT64'
+  numeric: 'NUMERIC'
+  'numeric(10,2)': 'NUMERIC(10,2)'
+  real: 'FLOAT64'
+  'double precision': 'FLOAT64'
+  text: 'STRING'
+  'character varying': 'STRING'
+  'character varying(255)': 'STRING'
+  character: 'STRING'
+  boolean: 'BOOL'
+  date: 'DATE'
+  timestamp: 'TIMESTAMP'
+  timestamptz: 'TIMESTAMP'
+  time: 'TIME'
+  timetz: 'TIME'
+  uuid: 'STRING'
+  json: 'JSON'
+  jsonb: 'JSON'
+  bytea: 'BYTES'
+
+# Field-level mappings (explicit overrides)
+field_mappings:
+  # Rename field
+  - source_field: 'user_name'
+    target_fields: ['username']
+    description: 'Rename user_name to username for consistency'
+
+  # Split full name into first and last names
+  - source_field: 'full_name'
+    target_fields: ['first_name', 'last_name']
+    transform: 'split'
+    description: 'Split full_name into separate first_name and last_name fields'
+
+  # Convert email to lowercase
+  - source_field: 'email'
+    target_fields: ['email']
+    transform: 'lowercase'
+    required: true
+    constraints:
+      unique: 'true'
+    description: 'Normalize email to lowercase and ensure uniqueness'
+
+  # Convert status enum to string with constraints
+  - source_field: 'status'
+    target_fields: ['status']
+    type_override: 'STRING'
+    required: true
+    constraints:
+      max_length: '20'
+    description: 'Convert status enum to string with length constraint'
+
+  # Set default value for new field
+  - source_field: 'legacy_id'
+    target_fields: ['legacy_user_id']
+    type_override: 'STRING'
+    required: false
+    default_value: null
+    description: 'Map legacy_id to legacy_user_id with explicit null default'
+
+  # Combine address fields
+  - source_field: 'street_address'
+    target_fields: ['full_address']
+    transform: 'concat'
+    description: 'Combine street address components (requires additional configuration)'
+
+  # Apply precision constraints to monetary fields
+  - source_field: 'account_balance'
+    target_fields: ['account_balance']
+    type_override: 'NUMERIC(15,2)'
+    constraints:
+      precision: '15'
+      scale: '2'
+    description: 'Ensure monetary precision for account balance'
+
+  # Transform phone number format
+  - source_field: 'phone'
+    target_fields: ['phone_number']
+    transform: 'custom'
+    type_override: 'STRING'
+    constraints:
+      max_length: '20'
+    description: 'Standardize phone number format'
+
+created_at: '2024-01-15T10:30:00Z'
+updated_at: '2024-01-15T10:30:00Z'

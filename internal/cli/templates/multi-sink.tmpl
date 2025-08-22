@@ -1,0 +1,50 @@
+pipeline:
+  id: "multi-sink-pipeline-001"
+  name: "Multi-Sink Data Pipeline"
+  description: "One source to multiple destinations"
+  
+  stages:
+    - id: "postgres-source"
+      type: "postgres"
+      config:
+        host: "${POSTGRES_HOST}"
+        port: 5432
+        database: "${POSTGRES_DATABASE}"
+        username: "${POSTGRES_USERNAME}"
+        password: "${POSTGRES_PASSWORD}"
+        table: "events"
+      outputs: ["kafka-streaming", "csv-backup"]
+    
+    - id: "kafka-streaming"
+      type: "kafka"
+      config:
+        brokers: ["${KAFKA_BROKERS}"]
+        topic: "events-stream"
+        partition_key: "event_id"
+      inputs: ["postgres-source"]
+      outputs: ["bigquery-analytics"]
+    
+    - id: "csv-backup"
+      type: "csv"
+      config:
+        file_path: "./backup/events.csv"
+        compression: "gzip"
+      inputs: ["postgres-source"]
+    
+    - id: "bigquery-analytics"
+      type: "bigquery"
+      config:
+        project_id: "${BQ_PROJECT_ID}"
+        dataset: "analytics"
+        table: "events"
+        credentials_path: "${GOOGLE_APPLICATION_CREDENTIALS}"
+      inputs: ["kafka-streaming"]
+  
+  batch:
+    size: 5000
+    size_mb: 75
+    timeout_s: 30
+  
+  parallelism:
+    workers: 6
+    max_memory_mb: 3072 

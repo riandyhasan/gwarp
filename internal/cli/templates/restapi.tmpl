@@ -1,0 +1,124 @@
+pipeline:
+  id: "restapi-pipeline-001"
+  name: "REST API Data Pipeline"
+  description: "REST API source/sink pipeline with authentication and pagination"
+  
+  stages:
+    - id: "restapi-source"
+      type: "restapi"
+      config:
+        base_url: "${API_BASE_URL}"
+        source_endpoint: "/api/v1/users"
+        method: "GET"
+        
+        # Authentication configuration
+        auth:
+          type: "bearer"  # none, api_key, bearer, basic, oauth2, custom
+          token: "${API_TOKEN}"
+          # For API key authentication:
+          # type: "api_key"
+          # api_key: "${API_KEY}"
+          # For basic authentication:
+          # type: "basic"
+          # username: "${API_USERNAME}"
+          # password: "${API_PASSWORD}"
+          # For custom headers:
+          # type: "custom"
+          # headers:
+          #   "X-Custom-Auth": "${CUSTOM_AUTH_HEADER}"
+        
+        # Response configuration
+        response:
+          format: "json"  # json, xml, csv
+          data_path: "data"  # Dot notation path to extract data
+          total_path: "pagination.total"
+          next_path: "pagination.next_cursor"
+        
+        # Pagination configuration
+        pagination:
+          type: "page"  # none, page, offset, cursor, link_header
+          page_param: "page"
+          page_size_param: "per_page"
+          page_size: 100
+          start_page: 1
+          # For offset pagination:
+          # type: "offset"
+          # offset_param: "offset"
+          # limit_param: "limit"
+          # For cursor pagination:
+          # type: "cursor"
+          # cursor_param: "cursor"
+        
+        # Request settings
+        timeout_s: 30
+        max_retries: 3
+        retry_delay_s: 1
+        max_connections: 10
+        rate_limit_per_min: 1000
+        skip_ssl_validation: false
+        
+        # Custom headers
+        headers:
+          "Content-Type": "application/json"
+          "Accept": "application/json"
+          "User-Agent": "GWarp/1.0"
+        
+        # Query parameters
+        query_params:
+          "include": "profile,settings"
+          "format": "detailed"
+      
+      outputs: ["restapi-sink"]
+    
+    - id: "restapi-sink"
+      type: "restapi"
+      config:
+        base_url: "${TARGET_API_BASE_URL}"
+        sink_endpoint: "/api/v1/users"
+        method: "POST"
+        
+        # Authentication for target API
+        auth:
+          type: "api_key"
+          api_key: "${TARGET_API_KEY}"
+        
+        # Response configuration
+        response:
+          format: "json"
+        
+        # Request settings
+        timeout_s: 30
+        max_retries: 3
+        retry_delay_s: 2
+        
+        # Custom headers for write operations
+        headers:
+          "Content-Type": "application/json"
+          "Accept": "application/json"
+      
+      inputs: ["restapi-source"]
+  
+  batch:
+    size: 1000
+    size_mb: 50
+    timeout_s: 60
+  
+  parallelism:
+    workers: 2
+    max_memory_mb: 1024
+  
+  partitioning:
+    strategy: "custom"
+    max_partitions: 10
+  
+  error_handling:
+    max_retries: 3
+    retry_backoff_ms: 2000
+    error_threshold_percent: 10
+    skip_invalid_records: true
+  
+  checkpoint:
+    enabled: true
+    interval_s: 120
+    storage_type: "file"
+    storage_path: "./checkpoints" 

@@ -1,0 +1,49 @@
+pipeline:
+  id: "basic-pipeline-001"
+  name: "Basic Data Pipeline"
+  description: "Simple data migration pipeline template"
+  
+  stages:
+    - id: "source"
+      type: "postgres"  # Change to your source type: postgres, bigquery, csv, kafka
+      config:
+        # Add your source configuration here
+        host: "localhost"
+        port: 5432
+        database: "sourcedb"
+        username: "user"
+        password: "password"
+        table: "source_table"
+      outputs: ["sink"]
+    
+    - id: "sink"
+      type: "bigquery"  # Change to your target type: postgres, bigquery, csv, kafka
+      config:
+        # Add your target configuration here
+        project_id: "my-project"
+        dataset: "my_dataset"
+        table: "target_table"
+        credentials_path: "/path/to/credentials.json"
+      inputs: ["source"]
+  
+  # Global configuration
+  batch:
+    size: 10000        # Records per batch
+    size_mb: 100       # Memory limit per batch (MB)
+    timeout_s: 30      # Batch timeout (seconds)
+  
+  parallelism:
+    workers: 4         # Number of parallel workers
+    max_memory_mb: 2048 # Maximum memory usage (MB)
+  
+  error_handling:
+    max_retries: 3
+    retry_backoff_ms: 1000
+    error_threshold_percent: 5
+    skip_invalid_records: true
+  
+  checkpoint:
+    enabled: true
+    interval_s: 60
+    storage_type: "file"
+    storage_path: "./checkpoints" 

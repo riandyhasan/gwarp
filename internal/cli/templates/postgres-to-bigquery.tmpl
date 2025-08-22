@@ -1,0 +1,50 @@
+pipeline:
+  id: "postgres-to-bigquery-001"
+  name: "PostgreSQL to BigQuery Migration"
+  description: "Migrate data from PostgreSQL to BigQuery"
+  
+  stages:
+    - id: "postgres-source"
+      type: "postgres"
+      config:
+        host: "${POSTGRES_HOST}"
+        port: 5432
+        database: "${POSTGRES_DATABASE}"
+        username: "${POSTGRES_USERNAME}"
+        password: "${POSTGRES_PASSWORD}"
+        ssl_mode: "disable"
+        table: "users"
+      outputs: ["bigquery-sink"]
+    
+    - id: "bigquery-sink"
+      type: "bigquery"
+      config:
+        project_id: "${BQ_PROJECT_ID}"
+        dataset: "${BQ_DATASET}"
+        table: "users"
+        credentials_path: "${GOOGLE_APPLICATION_CREDENTIALS}"
+        location: "US"
+        write_disposition: "WRITE_TRUNCATE"
+        create_disposition: "CREATE_IF_NEEDED"
+      inputs: ["postgres-source"]
+  
+  batch:
+    size: 10000
+    size_mb: 100
+    timeout_s: 30
+  
+  parallelism:
+    workers: 4
+    max_memory_mb: 2048
+  
+  error_handling:
+    max_retries: 3
+    retry_backoff_ms: 1000
+    error_threshold_percent: 5
+    skip_invalid_records: true
+  
+  checkpoint:
+    enabled: true
+    interval_s: 60
+    storage_type: "file"
+    storage_path: "./checkpoints" 

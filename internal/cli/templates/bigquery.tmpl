@@ -1,0 +1,38 @@
+pipeline:
+  id: "bigquery-pipeline-001"
+  name: "BigQuery Data Pipeline"
+  description: "BigQuery source/sink pipeline"
+  
+  stages:
+    - id: "bigquery-source"
+      type: "bigquery"
+      config:
+        project_id: "${BQ_PROJECT_ID}"
+        dataset: "${BQ_SOURCE_DATASET}"
+        table: "source_table"
+        credentials_path: "${GOOGLE_APPLICATION_CREDENTIALS}"
+        location: "US"
+        # Optional: custom query
+        # query: "SELECT * FROM `project.dataset.table` WHERE date > '2024-01-01'"
+      outputs: ["bigquery-sink"]
+    
+    - id: "bigquery-sink"
+      type: "bigquery"
+      config:
+        project_id: "${BQ_PROJECT_ID}"
+        dataset: "${BQ_TARGET_DATASET}"
+        table: "target_table"
+        credentials_path: "${GOOGLE_APPLICATION_CREDENTIALS}"
+        location: "US"
+        write_disposition: "WRITE_APPEND"
+        create_disposition: "CREATE_IF_NEEDED"
+      inputs: ["bigquery-source"]
+  
+  batch:
+    size: 50000
+    size_mb: 200
+    timeout_s: 60
+  
+  parallelism:
+    workers: 8
+    max_memory_mb: 4096 

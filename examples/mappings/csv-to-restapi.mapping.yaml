@@ -1,0 +1,117 @@
+version: '1.0'
+name: 'csv-to-restapi-ingestion'
+description: 'Schema mapping configuration for ingesting CSV data via REST API'
+source_type: 'csv'
+target_type: 'restapi'
+
+# Table-level mapping
+table_mapping:
+  source_table: 'products.csv'
+  target_table: '/api/v1/products'
+  properties:
+    http_method: 'POST'
+    content_type: 'application/json'
+    batch_size: '100'
+    rate_limit: '100'
+    timeout: '30000'
+    retry_attempts: '3'
+
+# Global mapping options
+options:
+  drop_incompatible_fields: false
+  strict_type_mapping: false
+  preserve_precision: true
+  handle_nulls: 'replace'
+  datetime_format: '2006-01-02T15:04:05Z'
+
+# Type-level mappings (CSV to JSON Schema)
+type_mappings:
+  integer: 'integer'
+  float: 'number'
+  number: 'number'
+  string: 'string'
+  text: 'string'
+  boolean: 'boolean'
+  date: 'string'
+  timestamp: 'string'
+
+# Field-level mappings
+field_mappings:
+  # Product ID mapping
+  - source_field: 'product_id'
+    target_fields: ['id']
+    type_override: 'integer'
+    required: true
+    description: 'Map product_id to API id field'
+
+  # Price formatting
+  - source_field: 'price'
+    target_fields: ['price']
+    type_override: 'number'
+    required: true
+    constraints:
+      precision: '2'
+    description: 'Ensure price has proper decimal precision'
+
+  # Category mapping with transformation
+  - source_field: 'category'
+    target_fields: ['category']
+    transform: 'lowercase'
+    type_override: 'string'
+    required: true
+    description: 'Convert category to lowercase for API consistency'
+
+  # Boolean availability
+  - source_field: 'in_stock'
+    target_fields: ['available']
+    type_override: 'boolean'
+    description: 'Map in_stock to available boolean'
+
+  # Date formatting
+  - source_field: 'created_date'
+    target_fields: ['created_at']
+    type_override: 'string'
+    transform: 'custom'
+    description: 'Format date for API ISO 8601 standard'
+
+  # Combine name fields
+  - source_field: 'product_name'
+    target_fields: ['name']
+    type_override: 'string'
+    required: true
+    constraints:
+      max_length: '255'
+    description: 'Product name with length validation'
+
+  # Nested object creation
+  - source_field: 'description'
+    target_fields: ['details.description']
+    type_override: 'string'
+    description: 'Map description to nested details object'
+
+  - source_field: 'weight'
+    target_fields: ['details.weight']
+    type_override: 'number'
+    description: 'Map weight to nested details object'
+
+  - source_field: 'dimensions'
+    target_fields: ['details.dimensions']
+    type_override: 'string'
+    description: 'Map dimensions to nested details object'
+
+  # Tags array creation
+  - source_field: 'tags'
+    target_fields: ['tags']
+    type_override: 'array'
+    transform: 'split'
+    description: 'Split comma-separated tags into array'
+
+  # Default values for required API fields
+  - source_field: 'status'
+    target_fields: ['status']
+    type_override: 'string'
+    default_value: 'active'
+    description: 'Set default status for new products'
+
+created_at: '2024-01-15T10:30:00Z'
+updated_at: '2024-01-15T10:30:00Z'

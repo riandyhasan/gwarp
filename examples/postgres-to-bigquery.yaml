@@ -1,0 +1,68 @@
+pipeline:
+  id: 'user-migration-001'
+  name: 'User Data Migration'
+  description: 'Migrate user data from PostgreSQL to BigQuery'
+  version: '1.0.0'
+  tags: ['postgres', 'bigquery', 'users']
+
+  stages:
+    - id: 'postgres-source'
+      type: 'postgres'
+      name: 'PostgreSQL Source'
+      description: 'Read user data from PostgreSQL'
+      config:
+        host: 'localhost'
+        port: 5432
+        database: 'userdb'
+        table: 'users'
+        username: 'postgres'
+        password: '${POSTGRES_PASSWORD}'
+        ssl_mode: 'disable'
+        max_connections: 10
+      outputs: ['bigquery-sink']
+      partitioning:
+        strategy: 'primary_key_range'
+        partition_size: 50000
+        partition_column: 'id'
+
+    - id: 'bigquery-sink'
+      type: 'bigquery'
+      name: 'BigQuery Sink'
+      description: 'Write user data to BigQuery'
+      config:
+        project_id: '${BQ_PROJECT_ID}'
+        dataset: 'analytics'
+        table: 'users'
+        credentials_path: '/path/to/service-account.json'
+        location: 'US'
+        write_disposition: 'WRITE_APPEND'
+        create_disposition: 'CREATE_IF_NEEDED'
+      inputs: ['postgres-source']
+      partitioning:
+        strategy: 'timestamp'
+        partition_column: 'created_at'
+
+  batch:
+    size: 10000
+    size_mb: 100
+    timeout_s: 30
+
+  parallelism:
+    workers: 4
+    max_memory_mb: 2048
+
+  error_handling:
+    max_retries: 3
+    retry_backoff_ms: 1000
+    error_threshold_percent: 5
+    skip_invalid_records: true
+
+  progress:
+    report_interval_s: 5
+    enable_historical: true
+
+  checkpoint:
+    enabled: true
+    interval_s: 60
+    storage_type: 'file'
+    storage_path: '/tmp/checkpoints'

@@ -1,0 +1,248 @@
+pipeline:
+  id: 'transformation-demo-pipeline'
+  name: 'Data Transformation Demo Pipeline'
+  description: 'Example pipeline demonstrating comprehensive data transformation capabilities'
+  version: '1.0.0'
+  tags: ['demo', 'transformation', 'example']
+
+  # Batch processing configuration
+  batch:
+    size: 1000
+    size_mb: 50
+    timeout_s: 30
+
+  # Parallelism configuration
+  parallelism:
+    workers: 4
+    max_memory_mb: 512
+    queue_size: 100
+
+  # Error handling configuration
+  error_handling:
+    max_retries: 3
+    retry_backoff_ms: 1000
+    error_threshold_percent: 5.0
+    skip_invalid_records: false
+    stop_on_error: false
+
+  # Progress tracking configuration
+  progress:
+    report_interval_s: 10
+    enable_historical: true
+    enable_metrics: true
+
+  # Checkpoint configuration
+  checkpoint:
+    enabled: true
+    interval_s: 30
+    storage_path: './checkpoints'
+    compression: true
+
+  # Monitoring configuration
+  monitoring:
+    enabled: true
+    interval_s: 60
+    storage_path: './metrics'
+    retention_days: 7
+
+  # Pipeline stages
+  stages:
+    # Source stage - read from PostgreSQL
+    - id: 'postgres_source'
+      name: 'PostgreSQL Source'
+      type: 'postgres'
+      outputs: ['raw_data']
+      config:
+        host: '${POSTGRES_HOST:localhost}'
+        port: '${POSTGRES_PORT:5432}'
+        database: '${POSTGRES_DB:testdb}'
+        username: '${POSTGRES_USER:postgres}'
+        password: '${POSTGRES_PASSWORD:password}'
+        table: 'users'
+        query: |
+          SELECT 
+            id,
+            first_name,
+            last_name,
+            email,
+            phone_number,
+            created_at,
+            last_login_at,
+            status
+          FROM users 
+          WHERE created_at >= '2024-01-01'
+          ORDER BY id
+
+    # Transformation stage - apply multiple transformations
+    - id: 'data_transform'
+      name: 'Data Transformation'
+      type: 'transform'
+      inputs: ['raw_data']
+      outputs: ['transformed_data']
+      config:
+        continue_on_error: true
+        parallel: true
+        max_workers: 2
+        transformations:
+          # String transformations
+          - name: 'normalize_names'
+            type: 'string_upper'
+            enabled: true
+            description: 'Convert names to uppercase for consistency'
+            config:
+              columns: ['first_name', 'last_name']
+            on_error: 'continue'
+
+          - name: 'clean_email'
+            type: 'string_lower'
+            enabled: true
+            description: 'Convert email to lowercase'
+            config:
+              columns: ['email']
+            on_error: 'continue'
+
+          - name: 'trim_whitespace'
+            type: 'string_trim'
+            enabled: true
+            description: 'Remove whitespace from all string fields'
+            config:
+              columns: ['first_name', 'last_name', 'email', 'phone_number']
+            on_error: 'continue'
+
+          - name: 'format_phone'
+            type: 'string_regex'
+            enabled: true
+            description: 'Format phone numbers to standard format'
+            config:
+              columns: ['phone_number']
+              pattern: '(\d{3})(\d{3})(\d{4})'
+              replacement: '($1) $2-$3'
+            on_error: 'continue'
+
+          # Field transformations
+          - name: 'create_full_name'
+            type: 'field_add'
+            enabled: true
+            description: 'Add full_name field combining first and last name'
+            config:
+              fields:
+                full_name: ''
+            on_error: 'continue'
+
+          - name: 'map_status_codes'
+            type: 'field_mapping'
+            enabled: true
+            description: 'Map status codes to readable values'
+            config:
+              mappings:
+                status: 'user_status'
+            on_error: 'continue'
+
+          - name: 'rename_timestamps'
+            type: 'field_rename'
+            enabled: true
+            description: 'Rename timestamp fields for clarity'
+            config:
+              renames:
+                created_at: 'registration_date'
+                last_login_at: 'last_activity_date'
+            on_error: 'continue'
+
+          - name: 'remove_internal_fields'
+            type: 'field_remove'
+            enabled: true
+            description: 'Remove internal tracking fields'
+            config:
+              columns: ['internal_id', 'tracking_code']
+            on_error: 'continue'
+
+          # Value transformations
+          - name: 'replace_null_phone'
+            type: 'string_replace'
+            enabled: true
+            description: 'Replace empty phone numbers with standard message'
+            config:
+              columns: ['phone_number']
+              old_value: ''
+              new_value: 'Not Provided'
+              replace_all: true
+            on_error: 'continue'
+
+    # Additional transformation stage for advanced processing
+    - id: 'advanced_transform'
+      name: 'Advanced Data Processing'
+      type: 'transform'
+      inputs: ['transformed_data']
+      outputs: ['processed_data']
+      config:
+        continue_on_error: false
+        parallel: false
+        transformations:
+          # Email validation
+          - name: 'mask_email_domains'
+            type: 'string_regex'
+            enabled: true
+            description: 'Mask email domains for privacy'
+            config:
+              columns: ['email']
+              pattern: '@(.+)$'
+              replacement: '@***'
+            on_error: 'skip'
+
+          # Data enrichment
+          - name: 'add_processing_metadata'
+            type: 'field_add'
+            enabled: true
+            description: 'Add processing metadata'
+            config:
+              fields:
+                processed_at: '2024-01-01T00:00:00Z'
+                processing_version: '1.0'
+                data_source: 'postgres_users'
+            on_error: 'fail'
+
+    # Sink stage - write to BigQuery
+    - id: 'bigquery_sink'
+      name: 'BigQuery Destination'
+      type: 'bigquery'
+      inputs: ['processed_data']
+      config:
+        project_id: '${BIGQUERY_PROJECT_ID}'
+        dataset_id: '${BIGQUERY_DATASET_ID:processed_data}'
+        table_id: '${BIGQUERY_TABLE_ID:transformed_users}'
+        credentials_path: '${BIGQUERY_CREDENTIALS_PATH}'
+        write_disposition: 'WRITE_APPEND'
+        create_disposition: 'CREATE_IF_NEEDED'
+        schema_update_options: ['ALLOW_FIELD_ADDITION']
+        clustering_fields: ['user_status', 'registration_date']
+        partitioning:
+          type: 'TIME'
+          field: 'registration_date'
+          expiration_ms: 7776000000 # 90 days
+
+# Environment-specific configurations
+environments:
+  development:
+    pipeline:
+      batch:
+        size: 100
+      parallelism:
+        workers: 2
+      stages:
+        - id: 'data_transform'
+          config:
+            max_workers: 1
+
+  production:
+    pipeline:
+      batch:
+        size: 5000
+      parallelism:
+        workers: 8
+      stages:
+        - id: 'data_transform'
+          config:
+            max_workers: 4
+        - id: 'advanced_transform'
+          config:
+            parallel: true

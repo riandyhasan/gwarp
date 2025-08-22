@@ -1,0 +1,131 @@
+pipeline:
+  id: 'monitoring-demo-pipeline'
+  name: 'Monitoring Demo Pipeline'
+  description: 'Example pipeline demonstrating comprehensive monitoring configuration'
+  version: '1.0.0'
+  tags: ['demo', 'monitoring', 'example']
+
+  # Batch processing configuration
+  batch:
+    size: 1000
+    size_mb: 50
+    timeout_s: 30
+
+  # Parallelism configuration
+  parallelism:
+    workers: 4
+    max_memory_mb: 512
+    queue_size: 100
+
+  # Error handling configuration
+  error_handling:
+    max_retries: 3
+    retry_backoff_ms: 1000
+    error_threshold_percent: 5.0
+    skip_invalid_records: false
+    stop_on_error: false
+
+  # Progress tracking configuration
+  progress:
+    report_interval_s: 10
+    enable_historical: true
+    enable_metrics: true
+
+  # Checkpoint configuration
+  checkpoint:
+    enabled: true
+    interval_s: 60
+    storage_type: 'file'
+    storage_path: './checkpoints'
+    compression: false
+    max_files: 10
+
+  # Comprehensive monitoring configuration
+  monitoring:
+    enabled: true
+    metrics_collection_interval: 60 # seconds
+    health_check_interval: 30 # seconds
+    storage_path: './metrics'
+    retention_days: 7
+    buffer_size: 1000
+
+    # Throttling configuration to minimize performance impact
+    throttling:
+      enabled: true
+      max_rate_per_second: 100
+      sampling_rate: 1.0 # 100% sampling, set to 0.1 for 10% sampling
+
+    # Resource monitoring configuration
+    resource_monitoring:
+      enabled: true
+      check_interval: 15 # seconds
+
+      cpu_threshold:
+        warning: 80.0 # percentage
+        critical: 95.0 # percentage
+
+      memory_threshold:
+        warning: 85.0 # percentage
+        critical: 95.0 # percentage
+
+      disk_threshold:
+        warning: 90.0 # percentage
+        critical: 98.0 # percentage
+
+      network_monitoring:
+        enabled: true
+        track_bandwidth: true
+        track_connection_count: true
+        track_latency: false
+
+    # Metrics collection configuration
+    metrics:
+      collect_system_metrics: true
+      collect_pipeline_metrics: true
+      collect_error_metrics: true
+
+      # Custom metrics (examples)
+      custom_metrics:
+        - name: 'data_quality_score'
+          type: 'gauge'
+          description: 'Data quality assessment score'
+          labels:
+            component: 'validation'
+            stage: 'preprocessing'
+
+        - name: 'transformation_errors'
+          type: 'counter'
+          description: 'Number of transformation errors encountered'
+          labels:
+            stage: 'transform'
+            severity: 'warning'
+
+  # Pipeline stages
+  stages:
+    - id: 'source'
+      name: 'CSV Source'
+      type: 'csv'
+      config:
+        file_path: './data/input.csv'
+        delimiter: ','
+        has_header: true
+
+    - id: 'transform'
+      name: 'Data Transformation'
+      type: 'transform'
+      inputs: ['source']
+      config:
+        transformations:
+          - type: 'uppercase'
+            columns: ['name']
+          - type: 'trim'
+            columns: ['email']
+
+    - id: 'sink'
+      name: 'CSV Sink'
+      type: 'csv'
+      inputs: ['transform']
+      config:
+        file_path: './data/output.csv'
+        delimiter: ','
+        include_header: true

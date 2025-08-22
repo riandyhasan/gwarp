@@ -1,0 +1,70 @@
+pipeline:
+  id: 'test-multi-sink'
+  name: 'Test Multi-Sink Migration'
+  description: 'Integration test for multi-sink migration (PostgreSQL to CSV and Kafka)'
+  version: '1.0.0'
+
+  stages:
+    - id: 'postgres-source'
+      type: 'postgres'
+      name: 'PostgreSQL Source'
+      description: 'Read data from PostgreSQL'
+      config:
+        host: 'localhost'
+        port: 5432
+        database: 'testdb'
+        table: 'products'
+        username: 'postgres'
+        password: 'password'
+        ssl_mode: 'disable'
+        max_connections: 5
+      outputs: ['csv-sink', 'kafka-sink']
+      partitioning:
+        strategy: 'primary_key_range'
+        partition_size: 1000
+        partition_column: 'id'
+
+    - id: 'csv-sink'
+      type: 'csv'
+      name: 'CSV Sink'
+      description: 'Write data to CSV file'
+      config:
+        file_path: '/tmp/multi-sink-output.csv'
+        include_header: true
+        delimiter: ','
+        encoding: 'utf-8'
+      inputs: ['postgres-source']
+
+    - id: 'kafka-sink'
+      type: 'kafka'
+      name: 'Kafka Sink'
+      description: 'Write data to Kafka topic'
+      config:
+        brokers: ['localhost:9092']
+        topic: 'test-products-multi'
+        acks: 'all'
+        compression: 'snappy'
+        batch_size: 1000
+        linger_ms: 100
+      inputs: ['postgres-source']
+
+  batch:
+    size: 100
+    size_mb: 10
+    timeout_s: 30
+
+  parallelism:
+    workers: 2
+    max_memory_mb: 512
+
+  error_handling:
+    max_retries: 3
+    retry_backoff_ms: 1000
+    error_threshold_percent: 5
+    skip_invalid_records: true
+
+  checkpoint:
+    enabled: true
+    interval_s: 30
+    storage_type: 'file'
+    storage_path: '/tmp/checkpoints'

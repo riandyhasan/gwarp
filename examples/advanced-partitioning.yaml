@@ -1,0 +1,129 @@
+pipeline:
+  id: 'advanced-migration-001'
+  name: 'Advanced Data Migration with Error Recovery'
+  description: 'Demonstrates advanced partitioning strategies and comprehensive error recovery'
+  version: '2.0.0'
+  tags: ['postgres', 'bigquery', 'advanced', 'error-recovery']
+
+  stages:
+    - id: 'postgres-source-advanced'
+      type: 'postgres'
+      name: 'PostgreSQL Source with Adaptive Partitioning'
+      description: 'Read data using adaptive partitioning based on data distribution'
+      config:
+        host: 'localhost'
+        port: 5432
+        database: 'analytics'
+        table: 'user_events'
+        username: 'postgres'
+        password: '${POSTGRES_PASSWORD}'
+        ssl_mode: 'disable'
+        max_connections: 10
+      outputs: ['bigquery-sink-advanced']
+      partitioning:
+        strategy: 'adaptive'
+        partition_size: 50000
+        partition_column: 'user_id'
+        max_partitions: 100
+        min_partitions: 10
+
+    - id: 'bigquery-sink-advanced'
+      type: 'bigquery'
+      name: 'BigQuery Sink with Error Recovery'
+      description: 'Write data with comprehensive error recovery'
+      config:
+        project_id: '${BQ_PROJECT_ID}'
+        dataset: 'analytics'
+        table: 'user_events_processed'
+        credentials_path: '/path/to/service-account.json'
+        location: 'US'
+        write_disposition: 'WRITE_APPEND'
+        create_disposition: 'CREATE_IF_NEEDED'
+      inputs: ['postgres-source-advanced']
+      partitioning:
+        strategy: 'skewed'
+        partition_column: 'event_timestamp'
+
+  batch:
+    size: 10000
+    size_mb: 100
+    timeout_s: 30
+
+  parallelism:
+    workers: 8
+    max_memory_mb: 4096
+
+  error_handling:
+    max_retries: 5
+    retry_backoff_ms: 2000
+    retry_backoff_type: 'exponential'
+    error_threshold_percent: 3
+    skip_invalid_records: true
+    circuit_breaker:
+      failure_threshold: 5
+      timeout_seconds: 60
+    error_types:
+      connection:
+        max_retries: 10
+        backoff_type: 'exponential'
+        recovery_action: 'retry'
+      validation:
+        max_retries: 2
+        backoff_type: 'linear'
+        recovery_action: 'skip'
+      authentication:
+        max_retries: 1
+        recovery_action: 'stop'
+      rate_limit:
+        max_retries: 15
+        backoff_type: 'jitter'
+        recovery_action: 'retry'
+
+  progress:
+    report_interval_s: 5
+    enable_historical: true
+
+  checkpoint:
+    enabled: true
+    interval_s: 60
+    storage_type: 'file'
+    storage_path: '/tmp/checkpoints'
+
+  # Advanced partitioning configuration
+  partitioning_analysis:
+    enabled: true
+    sample_size: 10000
+    histogram_bins: 20
+    skew_threshold: 0.8
+    optimization:
+      enabled: true
+      strategy_recommendation: true
+      size_optimization: true
+      overlap_detection: true
+
+  # Error recovery metrics
+  error_metrics:
+    enabled: true
+    collection_interval_s: 30
+    retention_hours: 24
+    alerting:
+      enabled: true
+      error_rate_threshold: 5.0
+      consecutive_failures_threshold: 10
+      notification_channels:
+        - type: 'email'
+          address: 'admin@example.com'
+        - type: 'webhook'
+          url: 'https://alerts.example.com/webhook'
+
+  # Dead letter queue configuration
+  dead_letter_queue:
+    enabled: true
+    storage_type: 'file'
+    storage_path: '/tmp/dlq'
+    max_retries: 3
+    retention_days: 30
+    reprocessing:
+      enabled: true
+      schedule: '0 2 * * *' # Daily at 2 AM
+      batch_size: 1000

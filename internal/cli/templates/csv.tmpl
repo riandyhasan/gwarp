@@ -1,0 +1,34 @@
+pipeline:
+  id: "csv-pipeline-001"
+  name: "CSV Data Pipeline"
+  description: "CSV file processing pipeline"
+  
+  stages:
+    - id: "csv-source"
+      type: "csv"
+      config:
+        file_path: "${INPUT_CSV_PATH}"
+        delimiter: ","
+        quote_char: "\""
+        header: true
+        encoding: "utf-8"
+        # Optional: compression
+        # compression: "gzip"
+      outputs: ["csv-sink"]
+    
+    - id: "csv-sink"
+      type: "csv"
+      config:
+        file_path: "${OUTPUT_CSV_PATH}"
+        delimiter: ","
+        quote_char: "\""
+        header: true
+        encoding: "utf-8"
+        # Optional: compression
+        # compression: "gzip"
+      inputs: ["csv-source"]
+  
+  batch:
+    size: 5000
+    size_mb: 50
+    timeout_s: 30 

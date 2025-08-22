@@ -1,0 +1,91 @@
+pipeline:
+  id: 'test-chained-migration'
+  name: 'Test Chained Migration'
+  description: 'Integration test for chained migration (PostgreSQL → Kafka → REST API)'
+  version: '1.0.0'
+
+  stages:
+    - id: 'postgres-source'
+      type: 'postgres'
+      name: 'PostgreSQL Source'
+      description: 'Read data from PostgreSQL'
+      config:
+        host: 'localhost'
+        port: 5432
+        database: 'testdb'
+        table: 'orders'
+        username: 'postgres'
+        password: 'password'
+        ssl_mode: 'disable'
+        max_connections: 5
+      outputs: ['kafka-sink']
+      partitioning:
+        strategy: 'primary_key_range'
+        partition_size: 1000
+        partition_column: 'id'
+
+    - id: 'kafka-sink'
+      type: 'kafka'
+      name: 'Kafka Sink'
+      description: 'Write data to Kafka topic'
+      config:
+        brokers: ['localhost:9092']
+        topic: 'test-orders'
+        acks: 'all'
+        compression: 'snappy'
+        batch_size: 1000
+        linger_ms: 100
+      inputs: ['postgres-source']
+      outputs: ['restapi-sink']
+
+    - id: 'kafka-source'
+      type: 'kafka'
+      name: 'Kafka Source'
+      description: 'Read data from Kafka topic'
+      config:
+        brokers: ['localhost:9092']
+        topic: 'test-orders'
+        group_id: 'test-consumer-group'
+        auto_offset_reset: 'earliest'
+        enable_auto_commit: false
+      outputs: ['restapi-sink']
+      partitioning:
+        strategy: 'kafka_partitions'
+        partition_size: 1000
+
+    - id: 'restapi-sink'
+      type: 'restapi'
+      name: 'REST API Sink'
+      description: 'Write data to REST API'
+      config:
+        base_url: 'http://localhost:8080'
+        endpoint: '/api/orders'
+        method: 'POST'
+        headers:
+          Content-Type: 'application/json'
+          Authorization: 'Bearer test-token'
+        timeout_s: 30
+        retry_count: 3
+        retry_delay_ms: 1000
+      inputs: ['kafka-source']
+
+  batch:
+    size: 100
+    size_mb: 10
+    timeout_s: 30
+
+  parallelism:
+    workers: 2
+    max_memory_mb: 512
+
+  error_handling:
+    max_retries: 3
+    retry_backoff_ms: 1000
+    error_threshold_percent: 5
+    skip_invalid_records: true
+
+  checkpoint:
+    enabled: true
+    interval_s: 30
+    storage_type: 'file'
+    storage_path: '/tmp/checkpoints'
